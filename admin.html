@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth System Admin</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; }
+        .section { margin-bottom: 30px; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 8px 12px; border: 1px solid #ddd; text-align: left; }
+        th { background: #f0f0f0; }
+        .btn { padding: 8px 16px; margin: 5px; border: none; border-radius: 4px; cursor: pointer; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-success { background: #28a745; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Auth System Administration</h1>
+        
+        <div class="section">
+            <h2>➕ Authorize New HWID</h2>
+            <input type="text" id="newHwid" placeholder="Enter HWID" style="padding: 8px; width: 300px;">
+            <button class="btn btn-primary" onclick="authorizeHwid()">Authorize</button>
+        </div>
+
+        <div class="section">
+            <h2>📋 Authorized HWIDs</h2>
+            <div id="authorizedList"></div>
+        </div>
+
+        <div class="section">
+            <h2>📊 User Information</h2>
+            <input type="text" id="searchHwid" placeholder="Search by HWID" style="padding: 8px; width: 300px;">
+            <button class="btn btn-primary" onclick="searchInfo()">Search</button>
+            <div id="userInfo"></div>
+        </div>
+
+        <div class="section">
+            <h2>🖼️ Screenshots</h2>
+            <div id="screenshotsList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Load data on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAuthorizedHwids();
+            loadScreenshots();
+        });
+
+        async function authorizeHwid() {
+            const hwid = document.getElementById('newHwid').value;
+            if (!hwid) return alert('Please enter HWID');
+
+            try {
+                const response = await fetch('/api/admin/authorize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hwid: hwid })
+                });
+                
+                const result = await response.json();
+                alert(result.message);
+                if (result.success) {
+                    document.getElementById('newHwid').value = '';
+                    loadAuthorizedHwids();
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function loadAuthorizedHwids() {
+            try {
+                const response = await fetch('/api/admin/authorized');
+                const hwids = await response.json();
+                
+                let html = '<table><tr><th>HWID</th><th>Username</th><th>Created</th><th>Action</th></tr>';
+                hwids.forEach(hwid => {
+                    html += `<tr>
+                        <td>${hwid.hwid}</td>
+                        <td>${hwid.username || 'N/A'}</td>
+                        <td>${new Date(hwid.created_at).toLocaleString()}</td>
+                        <td><button class="btn btn-danger" onclick="removeHwid('${hwid.hwid}')">Remove</button></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                
+                document.getElementById('authorizedList').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading HWIDs:', error);
+            }
+        }
+
+        async function removeHwid(hwid) {
+            if (!confirm(`Remove authorization for ${hwid}?`)) return;
+
+            try {
+                const response = await fetch(`/api/admin/authorize/${hwid}`, { method: 'DELETE' });
+                const result = await response.json();
+                alert(result.message);
+                loadAuthorizedHwids();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function searchInfo() {
+            const hwid = document.getElementById('searchHwid').value;
+            if (!hwid) return alert('Please enter HWID');
+
+            try {
+                const response = await fetch(`/api/admin/info/${hwid}`);
+                const info = await response.json();
+                
+                let html = '<h3>User Information</h3>';
+                info.forEach(item => {
+                    html += `<div style="background: #f9f9f9; padding: 10px; margin: 5px 0; border-radius: 4px;">
+                        <strong>Date:</strong> ${new Date(item.created_at).toLocaleString()}<br>
+                        <pre>${item.user_data}</pre>
+                    </div>`;
+                });
+                
+                document.getElementById('userInfo').innerHTML = html || 'No information found';
+            } catch (error) {
+                console.error('Error searching info:', error);
+            }
+        }
+
+        async function loadScreenshots() {
+            try {
+                const response = await fetch('/api/admin/screenshots');
+                const screenshots = await response.json();
+                
+                let html = '<table><tr><th>HWID</th><th>Filename</th><th>Created</th><th>View</th></tr>';
+                screenshots.forEach(ss => {
+                    html += `<tr>
+                        <td>${ss.hwid}</td>
+                        <td>${ss.filename}</td>
+                        <td>${new Date(ss.created_at).toLocaleString()}</td>
+                        <td><a href="/screenshots/${ss.filename}" target="_blank">View</a></td>
+                    </tr>`;
+                });
+                html += '</table>';
+                
+                document.getElementById('screenshotsList').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading screenshots:', error);
+            }
+        }
+    </script>
+</body>
+</html>
